@@ -369,7 +369,7 @@ export default function PublicPostPage({ params }: { params: Promise<{ slug: str
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.6 }}>
               <CalendarToday sx={{ fontSize: 15, color: "var(--accent-text)" }} />
               <Typography variant="body2">
-                {new Date(post.created_at).toLocaleDateString("es-ES", {
+                {new Date(post.reviewed_at ?? post.created_at).toLocaleDateString("es-ES", {
                   day: "numeric",
                   month: "long",
                   year: "numeric",
@@ -456,7 +456,7 @@ export default function PublicPostPage({ params }: { params: Promise<{ slug: str
               }}
             >
               Publicado el{" "}
-              {new Date(post.created_at).toLocaleDateString("es-ES", {
+              {new Date(post.reviewed_at ?? post.created_at).toLocaleDateString("es-ES", {
                 day: "numeric",
                 month: "long",
                 year: "numeric",

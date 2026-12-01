@@ -53,8 +53,9 @@ export default function PostsPage() {
       const supabase = createClient();
       const { data, error } = await supabase
         .from("posts")
-        .select("id, title, slug, excerpt, category, created_at")
+        .select("id, title, slug, excerpt, category, created_at, reviewed_at")
         .eq("status", "publicado")
+        .order("reviewed_at", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: false });
 
       if (!error && data && data.length > 0) {
@@ -84,7 +85,7 @@ export default function PostsPage() {
           comment_count: countMap.get(p.id)?.comments_n ?? 0,
           like_count: countMap.get(p.id)?.likes_n ?? 0,
           liked: likedSet.has(p.id),
-          date: new Date(p.created_at).toLocaleDateString("es-ES", {
+          date: new Date(p.reviewed_at ?? p.created_at).toLocaleDateString("es-ES", {
             day: "numeric",
             month: "long",
             year: "numeric",

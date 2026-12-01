@@ -13,7 +13,7 @@ begin;
 
 create extension if not exists pgtap;
 
-select plan(40);
+select plan(42);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (como postgres, sin RLS)
@@ -243,10 +243,11 @@ select throws_ok(
   '42501', null,
   'un Usuario no puede insertar un articulo ya publicado');
 
-insert into public.posts (id, title, slug, content, author_id, status)
+insert into public.posts (id, title, slug, content, author_id, status, created_at)
 values ('10000000-0000-4000-8000-000000000005',
         'En revision', 'en-revision', '{}',
-        '00000000-0000-4000-8000-000000000002', 'en_revision');
+        '00000000-0000-4000-8000-000000000002', 'en_revision',
+        '2020-01-02');
 
 select throws_ok(
   $$ update public.posts set status = 'aprobado'
@@ -257,7 +258,7 @@ select throws_ok(
 select pg_temp.como('00000000-0000-4000-8000-000000000001');
 
 update public.posts
-set status = 'aprobado', reviewed_by = auth.uid(), reviewed_at = now()
+set status = 'aprobado', reviewed_by = auth.uid(), reviewed_at = '2020-01-03'
 where id = '10000000-0000-4000-8000-000000000005';
 
 select is(
@@ -269,6 +270,18 @@ select pg_temp.como('00000000-0000-4000-8000-000000000002');
 
 update public.posts set status = 'publicado'
 where id = '10000000-0000-4000-8000-000000000005';
+
+select ok(
+  (select reviewed_at from public.posts
+   where id = '10000000-0000-4000-8000-000000000005') > '2021-01-01'::timestamptz,
+  'publicar refresca la fecha de aprobacion/publicacion');
+
+select is(
+  (select created_at from public.get_home_feed()
+   where item_id = '10000000-0000-4000-8000-000000000005'),
+  (select reviewed_at from public.posts
+   where id = '10000000-0000-4000-8000-000000000005'),
+  'la portada fecha por la aprobacion, no por el envio del autor');
 
 update public.posts set title = 'Editado despues'
 where id = '10000000-0000-4000-8000-000000000005';
