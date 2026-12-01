@@ -10,10 +10,6 @@ const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-playfa
 export const metadata: Metadata = {
   title: "Literudo Online",
   description: "Blog de la Agrupación Estudiantil Literudo. Artículos, poesía, narrativa y galería de imágenes y videos.",
-  icons: {
-    icon: "/logo_literudo.png",
-    apple: "/logo_literudo.png",
-  },
 };
 
 export default function RootLayout({
