@@ -6,13 +6,10 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { GalleryPost } from "@/lib/types/gallery";
-import MasonryGrid from "@/components/MasonryGrid";
-import EmbedPlayer from "@/components/EmbedPlayer";
+import GalleryLightbox from "@/components/GalleryLightbox";
 import CommentSection from "@/components/comments/CommentSection";
 import PostEngagement from "@/components/engagement/PostEngagement";
 import {
-  Tabs,
-  Tab,
   Box,
   Typography,
   Container,
@@ -21,9 +18,6 @@ import {
   Button,
 } from "@mui/material";
 import {
-  Image as ImageIcon,
-  VideoFile as VideoIcon,
-  MusicNote as MusicIcon,
   ArrowBack,
   PersonOutlined,
   CalendarToday,
@@ -33,7 +27,6 @@ export default function GalleryDetailPage({ params }: { params: Promise<{ slug: 
   const { slug } = use(params);
   const [gallery, setGallery] = useState<GalleryPost | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState(0);
   const supabaseRef = useRef(createClient());
 
   useEffect(() => {
@@ -52,29 +45,17 @@ export default function GalleryDetailPage({ params }: { params: Promise<{ slug: 
           .eq("id", post.author_id)
           .single();
 
-        const [{ data: images }, { data: embeds }] = await Promise.all([
-          supabaseRef.current
-            .from("gallery_images")
-            .select("*")
-            .eq("gallery_post_id", post.id)
-            .order("sort_order"),
-          supabaseRef.current
-            .from("gallery_embeds")
-            .select("*")
-            .eq("gallery_post_id", post.id)
-            .order("sort_order"),
-        ]);
+        const { data: images } = await supabaseRef.current
+          .from("gallery_images")
+          .select("*")
+          .eq("gallery_post_id", post.id)
+          .order("sort_order");
 
         setGallery({
           ...post,
           profiles: profile,
           gallery_images: images || [],
-          gallery_embeds: embeds || [],
         });
-
-        if ((!images || images.length === 0) && embeds && embeds.length > 0) {
-          setActiveTab(1);
-        }
       }
       setLoading(false);
     };
@@ -127,18 +108,7 @@ export default function GalleryDetailPage({ params }: { params: Promise<{ slug: 
   }
 
   const images = gallery.gallery_images || [];
-  const videoEmbeds = (gallery.gallery_embeds || []).filter((e) => e.platform === "youtube");
-  const musicEmbeds = (gallery.gallery_embeds || []).filter((e) => e.platform === "soundcloud");
-
-  const hasImages = images.length > 0;
-  const hasVideos = videoEmbeds.length > 0;
-  const hasMusic = musicEmbeds.length > 0;
-  const totalItems = images.length + videoEmbeds.length + musicEmbeds.length;
-
-  const tabs = [];
-  if (hasImages) tabs.push({ label: `Imágenes (${images.length})`, icon: <ImageIcon sx={{ fontSize: 18 }} /> });
-  if (hasVideos) tabs.push({ label: `Videos (${videoEmbeds.length})`, icon: <VideoIcon sx={{ fontSize: 18 }} /> });
-  if (hasMusic) tabs.push({ label: `Audios (${musicEmbeds.length})`, icon: <MusicIcon sx={{ fontSize: 18 }} /> });
+  const totalItems = images.length;
 
   return (
     <Box sx={{ bgcolor: "var(--background)", minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -244,7 +214,7 @@ export default function GalleryDetailPage({ params }: { params: Promise<{ slug: 
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
               <CalendarToday sx={{ fontSize: 14, color: "var(--accent-text)" }} />
               <span>
-                {new Date(gallery.created_at).toLocaleDateString("es-ES", {
+                {new Date(gallery.reviewed_at ?? gallery.created_at).toLocaleDateString("es-ES", {
                   day: "numeric",
                   month: "long",
                   year: "numeric",
@@ -256,87 +226,13 @@ export default function GalleryDetailPage({ params }: { params: Promise<{ slug: 
           </Stack>
         </Box>
 
-        {/* Pestañas de la Exhibición */}
-        {tabs.length > 1 && (
-          <Box sx={{ maxWidth: 540, mx: "auto", mb: 5 }}>
-            <Tabs
-              value={activeTab}
-              onChange={(_, v) => setActiveTab(v)}
-              variant="fullWidth"
-              sx={{
-                bgcolor: "var(--background-card)",
-                borderRadius: "4px",
-                border: "1px solid var(--border)",
-                p: 0.5,
-                "& .MuiTab-root": {
-                  textTransform: "none",
-                  fontWeight: 600,
-                  fontSize: "0.9rem",
-                  fontFamily: "var(--font-sans)",
-                  color: "var(--foreground-muted)",
-                  minHeight: "42px",
-                  borderRadius: "3px",
-                  "&.Mui-selected": {
-                    color: "var(--primary)",
-                    bgcolor: "var(--background-parchment)",
-                  },
-                },
-                "& .MuiTabs-indicator": {
-                  backgroundColor: "var(--primary)",
-                  height: 3,
-                },
-              }}
-            >
-              {tabs.map((tab) => (
-                <Tab key={tab.label} icon={tab.icon} iconPosition="start" label={tab.label} />
-              ))}
-            </Tabs>
-          </Box>
-        )}
-
         {/* Contenido de la Exhibición */}
         <Box sx={{ maxWidth: "1040px", mx: "auto" }}>
-          {/* Imágenes con MasonryGrid */}
-          {activeTab === 0 && hasImages && (
+          {images.length > 0 ? (
             <Box sx={{ p: { xs: 1, md: 3 }, bgcolor: "var(--background-card)", border: "1px solid var(--border)", borderRadius: "4px" }}>
-              <MasonryGrid images={images} />
+              <GalleryLightbox images={images} />
             </Box>
-          )}
-
-          {/* Videos */}
-          {activeTab === (hasImages ? (hasVideos ? 1 : -1) : 0) && hasVideos && (
-            <Stack spacing={4}>
-              {videoEmbeds.map((embed) => (
-                <Box key={embed.id} sx={{ p: 2, bgcolor: "var(--background-card)", border: "1px solid var(--border)", borderRadius: "4px" }}>
-                  <EmbedPlayer
-                    platform={embed.platform}
-                    embedUrl={embed.embed_url}
-                    caption={embed.caption}
-                    description={embed.description}
-                  />
-                </Box>
-              ))}
-            </Stack>
-          )}
-
-          {/* Música / Audios */}
-          {activeTab === (hasImages ? (hasVideos ? 2 : 1) : (hasVideos ? 1 : 0)) && hasMusic && (
-            <Stack spacing={3}>
-              {musicEmbeds.map((embed) => (
-                <Box key={embed.id} sx={{ p: 2, bgcolor: "var(--background-card)", border: "1px solid var(--border)", borderRadius: "4px" }}>
-                  <EmbedPlayer
-                    platform={embed.platform}
-                    embedUrl={embed.embed_url}
-                    caption={embed.caption}
-                    description={embed.description}
-                  />
-                </Box>
-              ))}
-            </Stack>
-          )}
-
-          {/* Sin contenido */}
-          {tabs.length === 0 && (
+          ) : (
             <Box sx={{ textAlign: "center", py: 10, bgcolor: "var(--background-card)", border: "1px dashed var(--border)", borderRadius: "4px" }}>
               <Typography sx={{ fontStyle: "italic", color: "var(--foreground-muted)" }}>
                 Esta galería aún no tiene contenido.

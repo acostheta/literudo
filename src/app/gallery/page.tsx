@@ -26,6 +26,7 @@ export default function GalleryListPage() {
         .from("gallery_posts")
         .select("*")
         .eq("status", "publicado")
+        .order("reviewed_at", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: false });
 
       if (posts && posts.length > 0) {
@@ -41,16 +42,10 @@ export default function GalleryListPage() {
         });
 
         const postIds = posts.map((p) => p.id);
-        const [{ data: images }, { data: embeds }] = await Promise.all([
-          supabaseRef.current
-            .from("gallery_images")
-            .select("gallery_post_id, image_url, caption, description")
-            .in("gallery_post_id", postIds),
-          supabaseRef.current
-            .from("gallery_embeds")
-            .select("gallery_post_id")
-            .in("gallery_post_id", postIds),
-        ]);
+        const { data: images } = await supabaseRef.current
+          .from("gallery_images")
+          .select("gallery_post_id, image_url, caption, description")
+          .in("gallery_post_id", postIds);
 
         const coverMap: Record<string, string> = {};
         const countMap: Record<string, number> = {};
@@ -60,10 +55,6 @@ export default function GalleryListPage() {
             coverMap[img.gallery_post_id] = img.image_url;
           }
           countMap[img.gallery_post_id] = (countMap[img.gallery_post_id] || 0) + 1;
-        });
-
-        embeds?.forEach((emb) => {
-          countMap[emb.gallery_post_id] = (countMap[emb.gallery_post_id] || 0) + 1;
         });
 
         const [{ data: counts }, user] = await Promise.all([
@@ -169,7 +160,7 @@ export default function GalleryListPage() {
               lineHeight: 1.6,
             }}
           >
-            Imágenes, videos y audios creados por nuestra comunidad.
+            Fotografías e ilustraciones creadas por nuestra comunidad.
           </Typography>
         </Box>
 
@@ -217,8 +208,8 @@ export default function GalleryListPage() {
                   type="gallery"
                   title={gallery.title}
                   slug={gallery.slug}
-                  text={gallery.description || "Imágenes y videos de la comunidad universitaria."}
-                  date={new Date(gallery.created_at).toLocaleDateString("es-ES", {
+                  text={gallery.description || "Fotografías e ilustraciones de la comunidad universitaria."}
+                  date={new Date(gallery.reviewed_at ?? gallery.created_at).toLocaleDateString("es-ES", {
                     day: "numeric",
                     month: "long",
                     year: "numeric",

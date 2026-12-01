@@ -3,8 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { GalleryImage, GalleryEmbed } from "@/lib/types/gallery";
-import EmbedListManager from "./EmbedListManager";
+import { GalleryImage } from "@/lib/types/gallery";
 import {
   Box,
   Button,
@@ -16,16 +15,11 @@ import {
   CircularProgress,
   IconButton,
   Chip,
-  Tabs,
-  Tab,
 } from "@mui/material";
 import {
   CloudUpload as UploadIcon,
   Delete as DeleteIcon,
   DragIndicator as DragIcon,
-  Image as ImageIcon,
-  VideoFile as VideoIcon,
-  MusicNote as MusicIcon,
 } from "@mui/icons-material";
 
 interface ImagePreview {
@@ -44,7 +38,6 @@ interface GalleryFormProps {
   initialTitle?: string;
   initialDescription?: string;
   initialImages?: GalleryImage[];
-  initialEmbeds?: GalleryEmbed[];
   initialStatus?: string;
   submitLabel?: string;
 }
@@ -55,7 +48,6 @@ export default function GalleryForm({
   initialTitle = "",
   initialDescription = "",
   initialImages = [],
-  initialEmbeds = [],
   initialStatus = "borrador",
   submitLabel = "Guardar",
 }: GalleryFormProps) {
@@ -82,16 +74,6 @@ export default function GalleryForm({
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dragSection, setDragSection] = useState<"existing" | "new" | null>(null);
-  const [activeTab, setActiveTab] = useState(0);
-  const [videoEmbeds, setVideoEmbeds] = useState<GalleryEmbed[]>(
-    initialEmbeds.filter((e) => e.platform === "youtube")
-  );
-  const [musicEmbeds, setMusicEmbeds] = useState<GalleryEmbed[]>(
-    initialEmbeds.filter((e) => e.platform === "soundcloud")
-  );
-  const [existingEmbedIds, setExistingEmbedIds] = useState<Set<string>>(
-    new Set(initialEmbeds.map((e) => e.id))
-  );
 
   useEffect(() => {
     if (initialTitle) {
@@ -110,12 +92,7 @@ export default function GalleryForm({
     if (initialImages.length > 0 && existingImages.length === 0) {
       setExistingImages(initialImages);
     }
-    if (initialEmbeds.length > 0 && existingEmbedIds.size === 0) {
-      setVideoEmbeds(initialEmbeds.filter((e) => e.platform === "youtube"));
-      setMusicEmbeds(initialEmbeds.filter((e) => e.platform === "soundcloud"));
-      setExistingEmbedIds(new Set(initialEmbeds.map((e) => e.id)));
-    }
-  }, [initialTitle, initialDescription, initialStatus, initialImages, initialEmbeds]);
+  }, [initialTitle, initialDescription, initialStatus, initialImages]);
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -376,38 +353,6 @@ export default function GalleryForm({
         if (imagesError) throw imagesError;
       }
 
-      // Guardar embeds (videos + música)
-      const allEmbeds = [
-        ...videoEmbeds.map((e, i) => ({ ...e, sort_order: i })),
-        ...musicEmbeds.map((e, i) => ({ ...e, sort_order: videoEmbeds.length + i })),
-      ];
-
-      // Eliminar embeds existentes si estamos en modo edición
-      if (mode === "edit" && existingEmbedIds.size > 0) {
-        await supabase
-          .from("gallery_embeds")
-          .delete()
-          .eq("gallery_post_id", galleryId);
-      }
-
-      // Insertar embeds nuevos
-      if (allEmbeds.length > 0) {
-        const embedsToInsert = allEmbeds.map((e) => ({
-          gallery_post_id: postId,
-          platform: e.platform,
-          url: e.url,
-          embed_url: e.embed_url,
-          caption: e.caption || null,
-          sort_order: e.sort_order,
-        }));
-
-        const { error: embedsError } = await supabase
-          .from("gallery_embeds")
-          .insert(embedsToInsert);
-
-        if (embedsError) throw embedsError;
-      }
-
       router.push("/admin/gallery");
     } catch (err: any) {
       setError(err.message || "Error al guardar.");
@@ -483,25 +428,7 @@ export default function GalleryForm({
       </Paper>
 
       <Paper elevation={0} sx={{ p: { xs: 3, md: 5 }, borderRadius: 0, bgcolor: 'white', border: '1px solid #eee' }}>
-        <Tabs
-          value={activeTab}
-          onChange={(_, v) => setActiveTab(v)}
-          variant="scrollable"
-          scrollButtons="auto"
-          sx={{
-            mb: 3,
-            borderBottom: "1px solid #eee",
-            "& .MuiTab-root": { textTransform: "none", fontWeight: 600, fontSize: { xs: '0.8rem', md: '0.9rem' }, minWidth: { xs: 0, md: 'auto' } },
-          }}
-        >
-          <Tab icon={<ImageIcon />} iconPosition="start" label="Imágenes" />
-          <Tab icon={<VideoIcon />} iconPosition="start" label="Videos" />
-          <Tab icon={<MusicIcon />} iconPosition="start" label="Música" />
-        </Tabs>
-
-        {/* Pestaña de Imágenes */}
-        {activeTab === 0 && (
-          <Stack spacing={3}>
+        <Stack spacing={3}>
             <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ justifyContent: "space-between", alignItems: { xs: 'stretch', sm: "center" }, gap: 1 }}>
               <Typography variant="h6" sx={{ fontWeight: 'bold', fontFamily: '"Lora", serif' }}>
                 Imágenes
@@ -739,25 +666,6 @@ export default function GalleryForm({
               </Stack>
             )}
           </Stack>
-        )}
-
-        {/* Pestaña de Videos */}
-        {activeTab === 1 && (
-          <EmbedListManager
-            platform="youtube"
-            embeds={videoEmbeds}
-            onChange={setVideoEmbeds}
-          />
-        )}
-
-        {/* Pestaña de Música */}
-        {activeTab === 2 && (
-          <EmbedListManager
-            platform="soundcloud"
-            embeds={musicEmbeds}
-            onChange={setMusicEmbeds}
-          />
-        )}
       </Paper>
 
       <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ justifyContent: { xs: 'stretch', sm: "flex-end" } }}>

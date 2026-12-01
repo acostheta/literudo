@@ -21,7 +21,6 @@ interface FeedItem {
   author: { name: string | null; avatar_url: string | null } | null;
   cover_url: string | null;
   image_count: number;
-  embed_count: number;
   comment_count: number;
   like_count: number;
   liked: boolean;
@@ -47,7 +46,6 @@ export default async function Home() {
       : null,
     cover_url: r.cover_url,
     image_count: r.image_count,
-    embed_count: r.embed_count,
     comment_count: r.comments_n,
     like_count: r.likes_n,
     liked: r.liked,
@@ -155,7 +153,7 @@ export default async function Home() {
                 slug={item.slug}
                 text={
                   item.type === "gallery"
-                    ? item.description || "Imágenes y videos de la comunidad universitaria."
+                    ? item.description || "Fotografías e ilustraciones de la comunidad universitaria."
                     : item.excerpt || "Sin resumen disponible para esta entrada..."
                 }
                 date={new Date(item.created_at).toLocaleDateString("es-ES", {
@@ -167,7 +165,7 @@ export default async function Home() {
                 coverUrl={item.type === "gallery" ? item.cover_url : null}
                 author={item.author}
                 itemCount={
-                  item.type === "gallery" ? item.image_count + item.embed_count : undefined
+                  item.type === "gallery" ? item.image_count : undefined
                 }
                 commentCount={item.comment_count}
                 likeCount={item.like_count}
